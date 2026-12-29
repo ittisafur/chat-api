@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { processRequestBody } from 'zod-express-middleware';
+import { validateBody } from '../middleware/validateBody';
 import { authenticate, requireUser } from '../middleware/auth';
 import { createGroupSchema, joinGroupSchema } from '../utils/validators';
 import {
@@ -84,7 +84,7 @@ router.get('/', getAllUsers);
  *       500:
  *         description: Server error
  */
-router.post('/groups', processRequestBody(createGroupSchema), createGroup);
+router.post('/groups', validateBody(createGroupSchema), createGroup);
 
 /**
  * @swagger

@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      # Local use only: the port below is not reachable from other machines
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: chat_api
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

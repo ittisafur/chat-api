@@ -1,7 +1,9 @@
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import { prisma } from '../server';
+import { z, ZodType } from 'zod';
+import { prisma } from '../lib/prisma';
 import logger from '../config/logger';
+import { joinGroupSchema, sendGroupMessageSchema, sendMessageSchema } from '../utils/validators';
 
 interface JwtPayload {
   id: string;
@@ -17,6 +19,22 @@ interface AuthenticatedSocket extends Socket {
   };
 }
 
+// Socket payloads come straight from the client, so check them like request bodies
+const parsePayload = <T extends ZodType>(
+  socket: Socket,
+  schema: T,
+  data: unknown,
+): z.infer<T> | null => {
+  const result = schema.safeParse(data);
+
+  if (!result.success) {
+    socket.emit('error', { message: result.error.issues[0].message });
+    return null;
+  }
+
+  return result.data;
+};
+
 const setupSocketIO = (io: Server): void => {
   io.use(async (socket: AuthenticatedSocket, next) => {
     try {
@@ -30,6 +48,7 @@ const setupSocketIO = (io: Server): void => {
 
       const user = await prisma.user.findUnique({
         where: { id: decoded.id },
+        include: { groupMembers: { select: { groupId: true } } },
       });
 
       if (!user || !user.isVerified) {
@@ -41,6 +60,7 @@ const setupSocketIO = (io: Server): void => {
         email: decoded.email,
         role: decoded.role,
       };
+      socket.data.groupIds = user.groupMembers.map(({ groupId }) => groupId);
 
       next();
     } catch (error) {
@@ -53,17 +73,21 @@ const setupSocketIO = (io: Server): void => {
     logger.info(`User connected: ${socket.user?.id}`);
 
     if (socket.user) {
-      socket.join(`user:${socket.user.id}`);
+      const groupRooms = (socket.data.groupIds as string[]).map((groupId) => `group:${groupId}`);
+      socket.join([`user:${socket.user.id}`, ...groupRooms]);
     }
 
-    socket.on('direct-message', async (data: { receiverId: string; content: string }) => {
+    socket.on('direct-message', async (data: unknown) => {
       try {
         if (!socket.user) {
           socket.emit('error', { message: 'Authentication required' });
           return;
         }
 
-        const { receiverId, content } = data;
+        const payload = parsePayload(socket, sendMessageSchema, data);
+        if (!payload) return;
+
+        const { receiverId, content } = payload;
 
         const receiver = await prisma.user.findUnique({
           where: { id: receiverId },
@@ -101,14 +125,17 @@ const setupSocketIO = (io: Server): void => {
       }
     });
 
-    socket.on('join-group', async (data: { groupId: string }) => {
+    socket.on('join-group', async (data: unknown) => {
       try {
         if (!socket.user) {
           socket.emit('error', { message: 'Authentication required' });
           return;
         }
 
-        const { groupId } = data;
+        const payload = parsePayload(socket, joinGroupSchema, data);
+        if (!payload) return;
+
+        const { groupId } = payload;
 
         const group = await prisma.group.findUnique({
           where: { id: groupId },
@@ -137,7 +164,8 @@ const setupSocketIO = (io: Server): void => {
           });
         }
 
-        socket.join(`group:${groupId}`);
+        // Every device this person has open joins, not only this one
+        io.in(`user:${socket.user.id}`).socketsJoin(`group:${groupId}`);
 
         socket.emit('group-joined', { groupId });
 
@@ -151,14 +179,17 @@ const setupSocketIO = (io: Server): void => {
       }
     });
 
-    socket.on('leave-group', async (data: { groupId: string }) => {
+    socket.on('leave-group', async (data: unknown) => {
       try {
         if (!socket.user) {
           socket.emit('error', { message: 'Authentication required' });
           return;
         }
 
-        const { groupId } = data;
+        const payload = parsePayload(socket, joinGroupSchema, data);
+        if (!payload) return;
+
+        const { groupId } = payload;
 
         await prisma.groupMember.delete({
           where: {
@@ -169,7 +200,7 @@ const setupSocketIO = (io: Server): void => {
           },
         });
 
-        socket.leave(`group:${groupId}`);
+        io.in(`user:${socket.user.id}`).socketsLeave(`group:${groupId}`);
 
         socket.emit('group-left', { groupId });
 
@@ -183,14 +214,17 @@ const setupSocketIO = (io: Server): void => {
       }
     });
 
-    socket.on('group-message', async (data: { groupId: string; content: string }) => {
+    socket.on('group-message', async (data: unknown) => {
       try {
         if (!socket.user) {
           socket.emit('error', { message: 'Authentication required' });
           return;
         }
 
-        const { groupId, content } = data;
+        const payload = parsePayload(socket, sendGroupMessageSchema, data);
+        if (!payload) return;
+
+        const { groupId, content } = payload;
 
         const membership = await prisma.groupMember.findUnique({
           where: {

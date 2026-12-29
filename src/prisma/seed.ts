@@ -8,8 +8,6 @@ const prisma = new PrismaClient();
 async function main() {
   try {
     console.log('Starting database seed...');
-    console.log('Admin email:', process.env.ADMIN_EMAIL);
-    console.log('Admin password length:', process.env.ADMIN_PASSWORD?.length || 0);
 
     if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
       throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be defined in environment variables');
@@ -30,7 +28,6 @@ async function main() {
     });
 
     console.log(`Default admin created/updated: ${admin.email} (ID: ${admin.id})`);
-    return admin;
   } catch (error) {
     console.error('Error during seeding:', error);
     throw error; // Re-throw to fail the seed command
@@ -38,8 +35,8 @@ async function main() {
 }
 
 main()
-  .then(async (result) => {
-    console.log('Seeding completed successfully:', result);
+  .then(async () => {
+    console.log('Seeding completed successfully');
     await prisma.$disconnect();
   })
   .catch(async (e) => {
