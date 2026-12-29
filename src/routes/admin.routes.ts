@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { processRequestBody } from 'zod-express-middleware';
+import { validateBody } from '../middleware/validateBody';
 import { authenticate, requireAdmin } from '../middleware/auth';
 import { createAdminSchema } from '../utils/validators';
 import {
@@ -164,7 +164,7 @@ router.get('/admins/:adminId', getAdminById);
  *       500:
  *         description: Server error
  */
-router.post('/admins', processRequestBody(createAdminSchema), createAdmin);
+router.post('/admins', validateBody(createAdminSchema), createAdmin);
 
 /**
  * @swagger

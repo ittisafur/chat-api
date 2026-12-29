@@ -1,82 +1,49 @@
-import SibApiV3Sdk from 'sib-api-v3-sdk';
 import logger from '../config/logger';
 
-const defaultClient = SibApiV3Sdk.ApiClient.instance;
-const apiKey = defaultClient.authentications['api-key'];
-apiKey.apiKey = process.env.BREVO_API_KEY;
-const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
+const sendEmail = async (to: string, subject: string, htmlContent: string) => {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': process.env.BREVO_API_KEY || '',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: 'Chat API', email: process.env.EMAIL_FROM || 'noreply@ittisafur.com' },
+      to: [{ email: to }],
+      subject,
+      htmlContent,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Brevo responded with ${response.status}`);
+  }
+};
 
 export const sendVerificationEmail = async (email: string, token: string) => {
+  const verificationUrl = `${process.env.API_URL || 'http://localhost:3000'}/api/auth/verify-email?token=${token}`;
+
+  // Without a Brevo key, print the link so sign-up still works on a local machine
+  if (!process.env.BREVO_API_KEY && process.env.NODE_ENV !== 'production') {
+    logger.info(`Verification link: ${verificationUrl}`);
+    return;
+  }
+
   try {
-    const verificationUrl = `${process.env.API_URL || 'http://localhost:3000'}/api/auth/verify-email?token=${token}`;
-
-    const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
-
-    sendSmtpEmail.to = [{ email }];
-    sendSmtpEmail.sender = {
-      email: process.env.EMAIL_FROM || 'noreply@ittisafur.com',
-      name: 'Chat API',
-    };
-    sendSmtpEmail.subject = 'Email Verification';
-    sendSmtpEmail.htmlContent = `
+    await sendEmail(
+      email,
+      'Email Verification',
+      `
       <h1>Email Verification</h1>
       <p>Please click on the link below to verify your email address:</p>
       <a href="${verificationUrl}">Verify Email</a>
       <p>If you did not request this verification, please ignore this email.</p>
-    `;
-
-    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
-    logger.info(`Verification email sent to ${email}`);
-    return data;
+    `,
+    );
+    logger.info('Verification email sent');
   } catch (error) {
-    logger.error('Error sending verification email', error);
-
-    if (process.env.NODE_ENV === 'development') {
-      logger.info(`[DEV] Verification token for ${email}: ${token}`);
-
-      try {
-        const { PrismaClient } = require('@prisma/client');
-        const prisma = new PrismaClient();
-
-        await prisma.user.update({
-          where: { email },
-          data: { isVerified: true },
-        });
-
-        logger.info(`[DEV] User ${email} automatically verified for testing`);
-      } catch (dbError) {
-        logger.error('Failed to auto-verify user', dbError);
-      }
-    }
-
+    // Only the reason is logged: the request holds the API key and the verification link
+    logger.error(`Verification email failed: ${error instanceof Error ? error.message : error}`);
     throw new Error('Failed to send verification email');
-  }
-};
-
-export const sendPasswordResetEmail = async (email: string, token: string) => {
-  try {
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`;
-
-    const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
-
-    sendSmtpEmail.to = [{ email }];
-    sendSmtpEmail.sender = {
-      email: process.env.EMAIL_FROM || 'noreply@ittisafur.com',
-      name: 'Chat API',
-    };
-    sendSmtpEmail.subject = 'Password Reset';
-    sendSmtpEmail.htmlContent = `
-      <h1>Password Reset</h1>
-      <p>Please click on the link below to reset your password:</p>
-      <a href="${resetUrl}">Reset Password</a>
-      <p>If you did not request a password reset, please ignore this email.</p>
-    `;
-
-    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
-    logger.info(`Password reset email sent to ${email}`);
-    return data;
-  } catch (error) {
-    logger.error('Error sending password reset email', error);
-    throw new Error('Failed to send password reset email');
   }
 };

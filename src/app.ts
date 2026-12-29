@@ -33,6 +33,9 @@ const io = new Server(httpServer, {
   },
 });
 
+// Let the REST controllers keep socket rooms in step with group membership
+app.set('io', io);
+
 // Set up CORS for Express
 app.use(
   cors({
@@ -64,8 +67,8 @@ app.use(helmet());
 app.use(rateLimiter);
 
 // Set up Swagger
-app.use('/api/docs/user', swaggerUi.serve, swaggerUi.setup(userSpecs));
-app.use('/api/docs/admin', swaggerUi.serve, swaggerUi.setup(adminSpecs));
+app.use('/api/docs/user', swaggerUi.serveFiles(userSpecs), swaggerUi.setup(userSpecs));
+app.use('/api/docs/admin', swaggerUi.serveFiles(adminSpecs), swaggerUi.setup(adminSpecs));
 
 // Routes
 app.use('/api/auth', authRoutes);

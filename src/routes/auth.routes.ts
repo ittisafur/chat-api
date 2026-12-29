@@ -1,6 +1,11 @@
 import { Router } from 'express';
-import { processRequestBody } from 'zod-express-middleware';
-import { loginSchema, registerUserSchema, verifyEmailSchema } from '../utils/validators';
+import { validateBody } from '../middleware/validateBody';
+import {
+  loginSchema,
+  registerUserSchema,
+  resendVerificationSchema,
+  verifyEmailSchema,
+} from '../utils/validators';
 import {
   register,
   login,
@@ -57,7 +62,7 @@ const router = Router();
  *       500:
  *         description: Server error
  */
-router.post('/register', processRequestBody(registerUserSchema), register);
+router.post('/register', validateBody(registerUserSchema), register);
 
 /**
  * @swagger
@@ -95,7 +100,7 @@ router.post('/register', processRequestBody(registerUserSchema), register);
  *       500:
  *         description: Server error
  */
-router.post('/login', processRequestBody(loginSchema), login);
+router.post('/login', validateBody(loginSchema), login);
 
 /**
  * @swagger
@@ -125,7 +130,7 @@ router.post('/login', processRequestBody(loginSchema), login);
  *       500:
  *         description: Server error
  */
-router.post('/verify-email', processRequestBody(verifyEmailSchema), verifyEmail);
+router.post('/verify-email', validateBody(verifyEmailSchema), verifyEmail);
 
 /**
  * @swagger
@@ -154,7 +159,7 @@ router.post('/verify-email', processRequestBody(verifyEmailSchema), verifyEmail)
  *       500:
  *         description: Server error
  */
-router.post('/resend-verification', resendVerification);
+router.post('/resend-verification', validateBody(resendVerificationSchema), resendVerification);
 
 router.get('/verify-email', verifyEmailWithGet);
 

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { prisma } from '../../server';
+import { Server } from 'socket.io';
+import { prisma } from '../../lib/prisma';
 import logger from '../../config/logger';
 
 export const getProfile = async (req: Request, res: Response) => {
@@ -65,6 +66,9 @@ export const createGroup = async (req: Request, res: Response) => {
         },
       },
     });
+
+    const io: Server = req.app.get('io');
+    io.in(`user:${req.user?.id}`).socketsJoin(`group:${group.id}`);
 
     return res.status(201).json(group);
   } catch (error) {
@@ -152,6 +156,9 @@ export const joinGroup = async (req: Request, res: Response) => {
       },
     });
 
+    const io: Server = req.app.get('io');
+    io.in(`user:${req.user?.id}`).socketsJoin(`group:${groupId}`);
+
     return res.status(200).json({
       message: `Joined group: ${membership.group.name}`,
       groupId: membership.groupId,
@@ -188,6 +195,9 @@ export const leaveGroup = async (req: Request, res: Response) => {
         },
       },
     });
+
+    const io: Server = req.app.get('io');
+    io.in(`user:${req.user?.id}`).socketsLeave(`group:${groupId}`);
 
     return res.status(200).json({
       message: 'Left group successfully',

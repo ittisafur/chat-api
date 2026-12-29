@@ -1,156 +1,73 @@
-# Chat API Backend
+# Chat API
 
-<p align="center">
-  <img src="https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js">
-  <img src="https://img.shields.io/badge/express.js-%23404d59.svg?style=for-the-badge&logo=express&logoColor=%2361DAFB" alt="Express.js">
-  <img src="https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/postgres-%23316192.svg?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/Prisma-3982CE?style=for-the-badge&logo=Prisma&logoColor=white" alt="Prisma">
-</p>
+[![CI](https://github.com/ittisafur/chat-api/actions/workflows/ci.yml/badge.svg)](https://github.com/ittisafur/chat-api/actions/workflows/ci.yml)
 
-## 📚 Overview
+A chat backend with direct messages and group chat. REST handles accounts and groups, Socket.IO delivers messages, and everything is stored in PostgreSQL.
 
-A powerful, secure REST API that provides real-time messaging capabilities with user and admin roles. Built with Express.js, TypeScript, and WebSockets for real-time communication.
+**Built with:** Node.js, TypeScript, Express, Socket.IO, Prisma, PostgreSQL, Zod, Vitest
 
-## ✨ Features
+## What it does
 
-### 🔐 Role-Based Access Control
+- **Accounts:** sign-up with email verification, bcrypt password hashing and JWT login
+- **Direct messages:** saved to the database, then delivered to every device the receiver has open
+- **Groups:** create, join by group ID, leave and list members. Leaving through the API also stops messages on sockets that are already open.
+- **Admin API:** separate admin accounts and routes for users, groups and other admins
+- **Input checks:** request bodies and socket messages go through the same Zod schemas
+- **Docs:** Swagger pages for the user API and the admin API
 
-- User and Admin role separation
-- Different API endpoints for each role
+## Run it locally
 
-### 🔒 Authentication & Security
-
-- JWT authentication
-- Email verification
-- Server-side validation (Zod)
-- Rate limiting for all endpoints
-
-### 💬 Real-Time Messaging
-
-- Direct user-to-user messaging
-- Group chat functionality
-- WebSockets for instant communication
-
-### 📄 Comprehensive Documentation
-
-- Swagger UI for both user and admin APIs
-
-### 🧾 Advanced Logging
-
-- Winston logger with daily rotation
-- Detailed error tracking
-
-### 🔄 API Documentation (Swagger)
-
-- [User API Docs](https://chat-api-production-5d37.up.railway.app/api/docs/user)
-- [Admin API Docs](https://chat-api-production-5d37.up.railway.app/api/docs/admin)
-
-## 🏗️ Architecture
-
-src/
-├── config/ # Configuration files
-├── controllers/ # Request handlers
-│ ├── admin/ # Admin controllers
-│ ├── auth/ # Authentication controllers
-│ └── user/ # User controllers
-├── middleware/ # Custom middleware
-├── prisma/ # Database schema and seeding
-├── routes/ # API routes
-├── services/ # Business logic
-├── socket/ # WebSocket handlers
-├── types/ # Type definitions
-├── utils/ # Utility functions
-├── app.ts # Express application setup
-└── server.ts # Server entry point
-
-## 🛠️ Technology Stack
-
-- **Core**: Node.js, Express.js, TypeScript
-- **Database**: PostgreSQL with Prisma ORM
-- **Authentication**: JWT, bcrypt
-- **Validation**: Zod
-- **Real-time**: Socket.IO
-- **Documentation**: Swagger UI
-- **Logging**: Winston with daily rotation
-- **Rate Limiting**: express-rate-limit
-- **Email**: Brevo API
-
-## 🔄 API Documentation
-
-- **User API**: `/api/docs/user`
-- **Admin API**: `/api/docs/admin`
-
-## 🚀 Setup & Installation
-
-### 1. Clone the repository
+You need Node.js 24 and Docker.
 
 ```bash
-git clone https://github.com/yourusername/chat-api.git
+git clone https://github.com/ittisafur/chat-api.git
 cd chat-api
 npm install
-```
-
-### 2. Set up environment variables
-
-```bash
-NODE_ENV=development
-PORT=3000
-DATABASE_URL="postgresql://username:password@localhost:5432/chat_api_db?schema=public"
-JWT_SECRET="your-secure-jwt-secret"
-JWT_EXPIRES_IN="7d"
-BREVO_API_KEY="your-brevo-api-key"
-EMAIL_FROM="noreply@yourdomain.com"
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
-ADMIN_EMAIL="admin@example.com"
-ADMIN_PASSWORD="StrongPassword123!"
-CORS_ORIGINS="http://localhost:3000,https://your-frontend-url.com"
-
-```
-
-### 3. Set up the database
-
-```js
-// Generate Prisma client
-npx prisma generate
-
-// Run migrations
+cp .env.example .env
+docker compose up -d
 npx prisma migrate dev
-
-// Seed the database with default admin
-npx prisma db seed
+npm run seed
+npm run dev
 ```
 
-### 4. Start the development server
+The API runs on http://localhost:3000. Without a Brevo key, the email verification link is printed in the console, so you can sign up without sending real email.
+
+- User API docs: http://localhost:3000/api/docs/user
+- Admin API docs: http://localhost:3000/api/docs/admin
+
+## Tests
 
 ```bash
-npm run dev
-
+npm test
 ```
 
-## 🌐 Deployment
+The tests run the real Express app and Socket.IO server against PostgreSQL, in their own `chat_api_test` database. Set `TEST_DATABASE_URL` to use a different one.
 
-The API is deployed on Railway. To deploy your own instance:
+## Socket events
 
-Sign up for Railway
+Connect with the login token: `io(url, { auth: { token } })`. Your existing groups are joined for you.
 
-Connect your GitHub repository
+| Send | Payload | What happens |
+| --- | --- | --- |
+| `direct-message` | `receiverId`, `content` | The receiver gets `direct-message`, you get `message-sent` |
+| `join-group` | `groupId` | You get `group-joined`, the group gets `user-joined` |
+| `leave-group` | `groupId` | You get `group-left`, the group gets `user-left` |
+| `group-message` | `groupId`, `content` | Everyone in the group gets `group-message` |
 
-Add a PostgreSQL database
+If something is wrong with a message, you get an `error` event that says what.
 
-Set up the required environment variables
+## Project layout
 
-Deploy the application
-
-## 🔒 Security Considerations
-
-All passwords are hashed using bcrypt
-
-JWT tokens for secure authentication
-
-Rate limiting to prevent abuse
-
-CORS configuration to restrict access
-
-Server-side validation for all inputs using Zod
+```
+src/
+├── config/       logger and Swagger setup
+├── controllers/  request handlers for auth, users and admins
+├── lib/          shared Prisma client
+├── middleware/   auth, body validation and rate limiting
+├── routes/       routes and their API docs
+├── services/     email
+├── socket/       Socket.IO auth and events
+└── utils/        Zod schemas
+prisma/           database schema and migrations
+tests/            API and socket tests
+```
