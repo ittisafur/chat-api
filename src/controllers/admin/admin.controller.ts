@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import { prisma } from '../../server';
+import { prisma } from '../../lib/prisma';
 import logger from '../../config/logger';
 
 export const getAllUsers = async (req: Request, res: Response) => {

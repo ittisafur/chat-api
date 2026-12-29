@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { prisma } from '../../server';
+import { prisma } from '../../lib/prisma';
 import logger from '../../config/logger';
 import { sendVerificationEmail } from '../../services/email.service';
 
@@ -33,7 +33,15 @@ export const register = async (req: Request, res: Response) => {
       },
     });
 
-    await sendVerificationEmail(user.email, user.verifyToken as string);
+    // The account exists at this point, so a mail failure must not look like a failed sign-up
+    try {
+      await sendVerificationEmail(user.email, verifyToken);
+    } catch {
+      return res.status(201).json({
+        message:
+          'User registered, but the verification email could not be sent. Please request a new one.',
+      });
+    }
 
     return res.status(201).json({
       message: 'User registered successfully. Please check your email for verification.',

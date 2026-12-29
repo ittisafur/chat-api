@@ -14,6 +14,7 @@ const dailyRotateFileTransport = new winston.transports.DailyRotateFile({
 });
 
 const logger = winston.createLogger({
+  silent: process.env.NODE_ENV === 'test',
   level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
   format: winston.format.combine(
     winston.format.timestamp({

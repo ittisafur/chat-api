@@ -1,11 +1,8 @@
-import { PrismaClient } from '@prisma/client';
-import dotenv from 'dotenv';
+// Load .env before anything that reads process.env
+import 'dotenv/config';
 import { httpServer } from './app';
 import logger from './config/logger';
-
-dotenv.config();
-
-export const prisma = new PrismaClient();
+import { prisma } from './lib/prisma';
 
 const PORT = process.env.PORT || 3000;
 

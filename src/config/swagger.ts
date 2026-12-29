@@ -1,7 +1,7 @@
 import swaggerJsdoc from 'swagger-jsdoc';
 import { version } from '../../package.json';
 
-const serverUrl = process.env.API_URL || 'https://chat-api-production-5d37.up.railway.app';
+const serverUrl = process.env.API_URL || '/';
 
 const options = {
   definition: {
@@ -54,12 +54,13 @@ const options = {
     },
     security: [{ bearerAuth: [] }],
   },
-  apis: ['./src/routes/*.ts', './src/routes/**/*.ts'],
+  apis: [] as string[],
 };
 
 // User API documentation
 export const userSpecs = swaggerJsdoc({
   ...options,
+  apis: ['./src/routes/auth.routes.ts', './src/routes/user.routes.ts'],
   definition: {
     ...options.definition,
     info: {
@@ -72,6 +73,7 @@ export const userSpecs = swaggerJsdoc({
 // Admin API documentation
 export const adminSpecs = swaggerJsdoc({
   ...options,
+  apis: ['./src/routes/auth.routes.ts', './src/routes/admin.routes.ts'],
   definition: {
     ...options.definition,
     info: {
